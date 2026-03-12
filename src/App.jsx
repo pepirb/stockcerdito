@@ -14,7 +14,9 @@ import {
   Trash2,
   UserCircle2,
   Loader2,
-  Cloud
+  Cloud,
+  FileText,
+  Printer
 } from 'lucide-react';
 
 // --- FIREBASE IMPORTS ---
@@ -308,7 +310,7 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center text-teal-600">
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center text-teal-600 print:hidden">
         <Loader2 className="animate-spin mb-4" size={48} />
         <h2 className="text-xl font-bold text-slate-700">Conectando a la nube...</h2>
       </div>
@@ -317,7 +319,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-teal-200">
-      <header className="bg-teal-600 text-white p-4 shadow-md flex items-center justify-between sticky top-0 z-10">
+      <header className="bg-teal-600 text-white p-4 shadow-md flex items-center justify-between sticky top-0 z-10 print:hidden">
         <div className="flex items-center gap-3">
           {view !== 'landing' && (
             <button onClick={goToLanding} className="hover:bg-teal-700 p-1.5 rounded-lg transition-colors">
@@ -337,7 +339,7 @@ export default function App() {
       </div>
     </header>
 
-    <main className="max-w-4xl mx-auto p-4 md:p-6">
+    <main className="max-w-4xl mx-auto p-4 md:p-6 print:p-0 print:m-0 print:max-w-none">
         {view === 'landing' && <Landing onSelectBranch={goToBranch} onSelectManager={goToManager} />}
         
         {view === 'branch' && (
@@ -370,7 +372,7 @@ export default function App() {
 // --- VISTA 1: LANDING ---
 function Landing({ onSelectBranch, onSelectManager }) {
   return (
-    <div className="flex flex-col items-center justify-center mt-8 md:mt-12 space-y-10 animate-in slide-in-from-bottom-4 duration-500">
+    <div className="flex flex-col items-center justify-center mt-8 md:mt-12 space-y-10 animate-in slide-in-from-bottom-4 duration-500 print:hidden">
       <div className="text-center">
         <h2 className="text-3xl font-extrabold text-slate-800 mb-3 tracking-tight">Bienvenido al Sistema</h2>
         <p className="text-slate-500 text-lg">Selecciona tu área para comenzar</p>
@@ -437,7 +439,6 @@ function BranchForm({ branch, products, records, onUpdateProduct, onSave }) {
 
   const [activeCategory, setActiveCategory] = useState(availableCategories[0] || CATEGORIES[0]);
 
-  // Si se cambia de sucursal y la categoría actual no existe, saltar a la primera disponible
   useEffect(() => {
     if (availableCategories.length > 0 && !availableCategories.includes(activeCategory)) {
       setActiveCategory(availableCategories[0]);
@@ -504,7 +505,7 @@ function BranchForm({ branch, products, records, onUpdateProduct, onSave }) {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300 relative">
+    <div className="space-y-6 animate-in fade-in duration-300 relative print:hidden">
       
       {errorMsg && (
         <div className="bg-red-50 text-red-600 p-4 rounded-xl border border-red-200 flex items-center gap-3 shadow-sm animate-in slide-in-from-top-2">
@@ -584,7 +585,7 @@ function BranchForm({ branch, products, records, onUpdateProduct, onSave }) {
                 <select 
                   value={product.unit}
                   onChange={(e) => onUpdateProduct(product.id, 'unit', e.target.value)}
-                  className="w-20 shrink-0 text-center text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-600 px-1 py-1.5 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 cursor-pointer transition-colors"
+                  className="w-24 shrink-0 text-center text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-600 px-1 py-1.5 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 cursor-pointer transition-colors"
                 >
                   {UOM_OPTIONS.map(uom => (
                     <option key={uom} value={uom}>{uom}</option>
@@ -662,23 +663,21 @@ function BranchForm({ branch, products, records, onUpdateProduct, onSave }) {
 
 // --- VISTA 3: GERENCIA ---
 function ManagerDashboard({ products, onUpdateProduct, onAddProduct, onDeleteProduct, records }) {
-  const [tab, setTab] = useState('alerts');
+  const [tab, setTab] = useState('status'); 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(null); 
   
   const [newProduct, setNewProduct] = useState({
     name: '', category: CATEGORIES[0], unit: 'u', minStock: 0, visibility: 'ALL'
   });
 
+  const latestBoutique = useMemo(() => [...records].filter(r => r.branch === 'BOUTIQUE').pop(), [records]);
+  const latestMariscal = useMemo(() => [...records].filter(r => r.branch === 'MARISCAL').pop(), [records]);
+
   const alerts = useMemo(() => {
-    const latestBoutique = [...records].filter(r => r.branch === 'BOUTIQUE').pop();
-    const latestMariscal = [...records].filter(r => r.branch === 'MARISCAL').pop();
-
     let newAlerts = [];
-
     const checkStock = (record, branchName) => {
       if (!record) return;
       products.forEach(p => {
-        // Solo verificamos alertas si el producto corresponde a la sucursal
         if (!p.visibility || p.visibility === 'ALL' || p.visibility === branchName) {
           const itemData = record.data[p.id];
           if (itemData && itemData.final !== '') {
@@ -692,12 +691,10 @@ function ManagerDashboard({ products, onUpdateProduct, onAddProduct, onDeletePro
         }
       });
     };
-
     checkStock(latestBoutique, 'BOUTIQUE');
     checkStock(latestMariscal, 'MARISCAL');
-
     return newAlerts;
-  }, [records, products]);
+  }, [latestBoutique, latestMariscal, products]);
 
   const handleAddNewProduct = () => {
     if (!newProduct.name.trim()) return;
@@ -711,32 +708,167 @@ function ManagerDashboard({ products, onUpdateProduct, onAddProduct, onDeletePro
     setShowDeleteConfirm(null);
   }
 
+  // --- FUNCIÓN PARA GENERAR EL REPORTE IMPRIMIBLE COMPACTO ---
+  const renderPrintableBranchReport = (branchName, latestRecord) => {
+    if (!latestRecord) return <div className="p-8 text-center text-slate-500 bg-slate-50 rounded-2xl mb-8">Aún no hay datos para {branchName}</div>;
+
+    const branchProducts = products.filter(p => !p.visibility || p.visibility === 'ALL' || p.visibility === branchName);
+    
+    const grouped = {};
+    CATEGORIES.forEach(cat => {
+      const prodsInCat = branchProducts.filter(p => p.category === cat);
+      if (prodsInCat.length > 0) grouped[cat] = prodsInCat;
+    });
+
+    return (
+      <div className="mb-12 print:mb-6 print:break-inside-avoid">
+        {/* Cabecera de la sucursal (Compacta en impresión) */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between border-b-2 print:border-b border-slate-800 pb-3 print:pb-1.5 mb-6 print:mb-3">
+           <h3 className="text-2xl print:text-lg font-black text-slate-800 uppercase tracking-widest leading-none">{branchName}</h3>
+           <div className="text-sm print:text-[10px] font-bold text-slate-500 mt-2 md:mt-0 leading-none">
+             Fecha: {latestRecord.date} | Turno: {latestRecord.shift} | Resp: <span className="text-teal-700">{latestRecord.responsible}</span>
+           </div>
+        </div>
+
+        {/* CSS Columns para acomodar las tablas automáticamente como un periódico en impresión */}
+        <div className="columns-1 md:columns-2 print:columns-3 gap-x-4 gap-y-4">
+          {Object.keys(grouped).map(cat => (
+            <div key={cat} className="break-inside-avoid mb-4 print:mb-2 bg-white rounded-xl print:rounded-none shadow-sm print:shadow-none border border-slate-200 print:border-slate-300 overflow-hidden">
+              <h4 className="text-sm print:text-[10px] font-bold text-white bg-slate-800 px-4 py-2 print:px-2 print:py-1 uppercase tracking-widest">{cat}</h4>
+              <table className="w-full text-left text-sm print:text-[10px]">
+                <thead className="bg-slate-100 text-slate-500 text-[10px] print:text-[8px] uppercase">
+                  <tr>
+                    <th className="px-4 py-2 print:px-2 print:py-1 font-bold">Producto</th>
+                    <th className="px-4 py-2 print:px-2 print:py-1 font-bold text-right">Actual</th>
+                    <th className="px-4 py-2 print:px-2 print:py-1 font-bold text-center">Est.</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 print:divide-slate-200">
+                  {grouped[cat].map(p => {
+                    const currentStockStr = latestRecord.data[p.id] ? latestRecord.data[p.id].final : '';
+                    const numStock = parseFloat(currentStockStr);
+                    
+                    // LÓGICA DE LOS 3 COLORES (SEMÁFORO)
+                    let statusClassScreen = 'bg-slate-100 text-slate-500';
+                    let statusDotColor = 'bg-slate-300';
+                    let statusText = 'S/D';
+
+                    if (!isNaN(numStock)) {
+                      if (numStock <= p.minStock) {
+                        statusClassScreen = 'bg-red-100 text-red-800 font-bold border border-red-200';
+                        statusDotColor = 'bg-red-500';
+                        statusText = 'Pedir';
+                      } else if (numStock <= (p.minStock * 1.5)) {
+                        statusClassScreen = 'bg-amber-100 text-amber-800 font-bold border border-amber-200';
+                        statusDotColor = 'bg-amber-400';
+                        statusText = 'Bajo';
+                      } else {
+                        statusClassScreen = 'bg-emerald-100 text-emerald-800 font-bold border border-emerald-200';
+                        statusDotColor = 'bg-emerald-500';
+                        statusText = 'Ok';
+                      }
+                    }
+
+                    return (
+                      <tr key={p.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="px-4 py-2 print:px-2 print:py-0.5 font-semibold print:font-normal text-slate-700 leading-tight print:leading-none truncate max-w-[140px]" title={p.name}>
+                          {p.name}
+                        </td>
+                        <td className="px-4 py-2 print:px-2 print:py-0.5 text-right font-black print:font-bold text-slate-800 whitespace-nowrap">
+                          {currentStockStr !== '' ? currentStockStr : '-'} <span className="text-xs print:text-[8px] font-normal text-slate-400 ml-0.5">{p.unit}</span>
+                        </td>
+                        <td className="px-4 py-2 print:px-2 print:py-0.5 text-center">
+                          {/* Vista Pantalla (Burbuja grande) */}
+                          <span className={`print:hidden inline-block px-2.5 py-1 rounded text-[10px] uppercase tracking-wider ${statusClassScreen}`}>
+                            {statusText}
+                          </span>
+                          
+                          {/* Vista Impresión (Minimalista: Punto + Texto) */}
+                          <span className="hidden print:inline-flex items-center justify-center gap-1 text-[8px] font-bold uppercase text-slate-700">
+                             <div className={`w-1.5 h-1.5 rounded-full ${statusDotColor} border border-slate-300`}></div>
+                             {statusText}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <div className="space-y-6 animate-in fade-in duration-300 print:space-y-0">
       
-      {/* Tabs */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-2 flex flex-col md:flex-row gap-2">
-        <button onClick={() => setTab('alerts')} className={`flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold transition-all ${tab === 'alerts' ? 'bg-red-50 text-red-600' : 'text-slate-500 hover:bg-slate-50'}`}>
-          <AlertCircle size={18} /> Alertas
+      {/* Tabs - Ocultos al imprimir */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-2 flex flex-wrap md:flex-nowrap gap-2 print:hidden">
+        <button onClick={() => setTab('status')} className={`flex-1 min-w-[140px] flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold transition-all ${tab === 'status' ? 'bg-slate-800 text-white shadow-md' : 'text-slate-500 hover:bg-slate-50'}`}>
+          <FileText size={18} /> Reporte Completo
+        </button>
+        <button onClick={() => setTab('alerts')} className={`flex-1 min-w-[140px] flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold transition-all ${tab === 'alerts' ? 'bg-red-50 text-red-600' : 'text-slate-500 hover:bg-slate-50'}`}>
+          <AlertCircle size={18} /> Alertas Críticas
           {alerts.length > 0 && <span className="bg-red-500 text-white text-xs px-2.5 py-0.5 rounded-full shadow-sm">{alerts.length}</span>}
         </button>
-        <button onClick={() => setTab('settings')} className={`flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold transition-all ${tab === 'settings' ? 'bg-slate-800 text-white shadow-md' : 'text-slate-500 hover:bg-slate-50'}`}>
+        <button onClick={() => setTab('settings')} className={`flex-1 min-w-[140px] flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold transition-all ${tab === 'settings' ? 'bg-slate-800 text-white shadow-md' : 'text-slate-500 hover:bg-slate-50'}`}>
           <Settings size={18} /> Catálogo
         </button>
-        <button onClick={() => setTab('history')} className={`flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold transition-all ${tab === 'history' ? 'bg-slate-800 text-white shadow-md' : 'text-slate-500 hover:bg-slate-50'}`}>
+        <button onClick={() => setTab('history')} className={`flex-1 min-w-[140px] flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold transition-all ${tab === 'history' ? 'bg-slate-800 text-white shadow-md' : 'text-slate-500 hover:bg-slate-50'}`}>
           <ListOrdered size={18} /> Historial
         </button>
       </div>
 
+      {/* TAB: REPORTE COMPLETO (PDF) */}
+      {tab === 'status' && (
+        <div className="bg-white rounded-3xl shadow-sm border border-slate-100 p-6 md:p-8 print:p-0 print:border-none print:shadow-none print:bg-transparent">
+           
+           {/* Botonera de impresión */}
+           <div className="flex flex-col md:flex-row justify-between items-center mb-8 pb-6 border-b border-slate-100 print:hidden">
+             <div>
+               <h3 className="text-2xl font-extrabold text-slate-800">Estado Actual del Stock</h3>
+               <p className="text-slate-500 mt-1">Resumen del último reporte recibido por cada sucursal.</p>
+             </div>
+             <button 
+                onClick={() => window.print()}
+                className="mt-4 md:mt-0 flex items-center gap-3 bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-all hover:-translate-y-0.5 active:translate-y-0"
+             >
+                <Printer size={20} /> Guardar PDF / Imprimir
+             </button>
+           </div>
+
+           {/* Leyenda de Colores */}
+           <div className="flex flex-wrap gap-4 mb-8 p-4 bg-slate-50 rounded-xl print:hidden">
+              <span className="text-sm font-bold text-slate-500 mr-2">CÓDIGO DE COLORES:</span>
+              <span className="flex items-center gap-2 text-xs font-bold text-red-800 bg-red-100 px-3 py-1 rounded"><div className="w-2 h-2 rounded-full bg-red-500"></div> PEDIR YA (Crítico)</span>
+              <span className="flex items-center gap-2 text-xs font-bold text-amber-800 bg-amber-100 px-3 py-1 rounded"><div className="w-2 h-2 rounded-full bg-amber-500"></div> STOCK BAJO (Atención)</span>
+              <span className="flex items-center gap-2 text-xs font-bold text-emerald-800 bg-emerald-100 px-3 py-1 rounded"><div className="w-2 h-2 rounded-full bg-emerald-500"></div> ÓPTIMO (Saludable)</span>
+           </div>
+
+           {/* Título solo visible en impresión (Compacto) */}
+           <div className="hidden print:block text-center mb-6 border-b-2 border-slate-800 pb-2">
+             <h1 className="text-xl font-black text-slate-800 tracking-wide">REPORTE DE STOCK - CERDO ESTIRADO</h1>
+             <p className="text-[10px] text-slate-500 font-bold mt-1">Fecha de descarga: {new Date().toLocaleDateString()} | Hora: {new Date().toLocaleTimeString()}</p>
+           </div>
+
+           {/* Reportes Renderizados */}
+           {renderPrintableBranchReport('BOUTIQUE', latestBoutique)}
+           {renderPrintableBranchReport('MARISCAL', latestMariscal)}
+
+        </div>
+      )}
+
       {/* TAB: ALERTAS */}
       {tab === 'alerts' && (
-        <div className="space-y-5">
+        <div className="space-y-5 print:hidden">
           <h3 className="text-xl font-extrabold text-slate-800 pl-1">Se necesita pedir stock:</h3>
           {alerts.length === 0 ? (
             <div className="bg-teal-50 text-teal-800 p-10 rounded-3xl flex flex-col items-center justify-center text-center border border-teal-100/50">
               <CheckCircle2 size={56} className="mb-5 text-teal-500" />
               <h4 className="text-xl font-extrabold mb-2">¡Todo en orden!</h4>
-              <p className="text-teal-700/80">No hay alertas de stock bajo en este momento.</p>
+              <p className="text-teal-700/80">No hay alertas de stock crítico en este momento.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -775,7 +907,7 @@ function ManagerDashboard({ products, onUpdateProduct, onAddProduct, onDeletePro
 
       {/* TAB: CONFIGURACIÓN (CATÁLOGO) */}
       {tab === 'settings' && (
-        <div className="space-y-6">
+        <div className="space-y-6 print:hidden">
           <div className="bg-white rounded-3xl shadow-sm border border-slate-100 p-6">
             <h3 className="font-extrabold text-slate-800 mb-5 flex items-center gap-2 text-lg">
               <PlusCircle size={20} className="text-teal-600"/> Añadir Nuevo Producto
@@ -923,7 +1055,7 @@ function ManagerDashboard({ products, onUpdateProduct, onAddProduct, onDeletePro
 
       {/* TAB: HISTORIAL */}
       {tab === 'history' && (
-        <div className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden p-6">
+        <div className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden p-6 print:hidden">
            <h3 className="font-extrabold text-slate-800 mb-6 text-lg">Reportes Recibidos</h3>
            {records.length === 0 ? (
              <p className="text-slate-400 text-center py-10 font-medium">Aún no se han enviado reportes a la nube.</p>
@@ -942,7 +1074,6 @@ function ManagerDashboard({ products, onUpdateProduct, onAddProduct, onDeletePro
                      </span>
                    </div>
 
-                   {/* NUEVO: Nombre del Encargado */}
                    <div className="flex items-center gap-2 bg-teal-50 px-3 py-1.5 rounded-lg border border-teal-100">
                      <UserCircle2 size={16} className="text-teal-600" />
                      <span className="text-sm font-bold text-teal-800">
